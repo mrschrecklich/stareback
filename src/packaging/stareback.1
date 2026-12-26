@@ -1,0 +1,78 @@
+.TH STAREBACK 1 2026-12-26 "stareback 1.0.0" "User Commands"
+.SH NAME
+stareback \- fastfetch's system info as an animated X11 desktop background
+.SH SYNOPSIS
+.B stareback
+[\fIoptions\fR]
+.SH DESCRIPTION
+Draws fastfetch's system info on one monitor as a window at desktop level, below every other
+window: an ASCII eye that follows the mouse cursor, beside a panel that morphs between the
+fastfetch card, a hardware view and live statistics. It needs an X11 session; on Wayland it
+says so and stops.
+.PP
+Settings are read from \fI~/.config/stareback/config.ini\fR, which
+.BR stareback-settings (1)
+edits; the options override them for one run. Run
+.B stareback \-\-help
+for the full list.
+.SH OPTIONS
+.TP
+.B \-\-monitor \fINAME\fR
+xrandr monitor name, or \fBprimary\fR.
+.TP
+.B \-\-view card|hardware|stats|you
+show only this view; repeat for several.
+.TP
+.B \-\-no\-eye
+the distro logo instead of the eye.
+.TP
+.B \-\-weirdness off|subtle|odd|haunted|unhinged
+how often odd things happen. With it on, eyes feel it when they are clicked on: the program is told
+when a mouse button is pressed (never a key), looks whether that was on an eye on the bare desktop,
+and keeps nothing of it. Now and then the big eye turns into a real one, which flickers; the
+settings window has a switch for that.
+.TP
+.B \-\-eyes one|few|thousand|growing|random
+how many eyes: \fBfew\fR is 8 small ones beside the big one, \fBthousand\fR about 40 on a large
+screen, \fBgrowing\fR starts with none and lets them come over a day, with \fBrandom\fR they come and go.
+.TP
+.B \-\-real\-colour auto|amber|blue|dark|black
+the colour of the real eye.
+.TP
+.B \-\-real\-light auto|day|night|infrared
+the light on the real eye; \fBauto\fR goes by the time of day.
+.TP
+.B \-\-watch off|basic|full
+count key presses (never which key), clicks and time per program for the \fByou\fR view and
+the comments; \fBfull\fR also reads the title of the window in front. Off by default.
+.TP
+.B \-\-list\-scenes
+list every odd scene.
+.TP
+.B \-\-scene \fINAME\fR
+play one scene over and over.
+.TP
+.B \-\-replace
+stop a running instance first.
+.TP
+.B \-\-stop
+stop the running instance.
+.SH FILES
+.TP
+.I ~/.config/stareback/config.ini
+the settings.
+.TP
+.I /usr/share/stareback/eyes.pack
+the pictures of the real eye.
+.TP
+.I ~/.config/stareback/lines.txt
+your own messages, one a line.
+.TP
+.I ~/.local/share/stareback/state.json
+what the odd part remembers: when scenes were shown, and with \fB\-\-watch\fR today's totals.
+.TP
+.I ~/.config/autostart/stareback.desktop
+present while it starts at login.
+.SH SEE ALSO
+.BR fastfetch (1),
+.BR stareback-settings (1)

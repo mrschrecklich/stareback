@@ -1,0 +1,21 @@
+[project]
+name = "stareback"
+version = "1.0.0"
+description = "fastfetch's system info as an animated X11 desktop background, with a settings window"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = []
+
+[project.scripts]
+stareback-settings = "stareback.settings_tk:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

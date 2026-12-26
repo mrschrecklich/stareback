@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=stareback
+GenericName=Animated system info wallpaper
+Comment=Settings for fastfetch's system info as an animated desktop background
+Exec=stareback-settings
+Icon=stareback
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=wallpaper;background;fastfetch;desktop;eye;
+StartupWMClass=Stareback-settings

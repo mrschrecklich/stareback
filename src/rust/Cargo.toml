@@ -1,0 +1,41 @@
+[package]
+name = "stareback"
+version = "1.0.0"
+edition = "2021"
+description = "fastfetch's logo and system info as an animated desktop background"
+license = "MIT"
+
+[lib]
+name = "stareback"
+path = "src/lib.rs"
+doctest = false
+
+[[bin]]
+name = "stareback"
+path = "src/main.rs"
+
+[dependencies]
+x11rb = { version = "0.13", features = ["render", "randr", "shape", "xinput"] }
+skrifa = "0.50"
+ab_glyph_rasterizer = "0.1"
+serde = { version = "1", features = ["derive"] }
+zune-core = "0.4"
+zune-jpeg = "0.4"
+serde_json = { version = "1", features = ["preserve_order"] }
+libc = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+strip = true
+debug = false
+
+# debug data would make every test build gigabytes large
+[profile.dev]
+debug = false
+
+# the pictures of the real eye are sums over many pixels: without this its tests take minutes
+[profile.test]
+opt-level = 2

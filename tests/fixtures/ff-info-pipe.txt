@@ -1,0 +1,27 @@
+nora@nora-PC
+------------
+OS: Ubuntu 22.04.5 LTS (Jammy Jellyfish) x86_64
+Host: MB-1234 (1.0)
+Kernel: Linux 6.8.0-100-generic
+Uptime: 1 day, 23 hours, 24 mins
+Packages: 1987 (dpkg), 12 (snap)
+Shell: bash 5.1.16
+Display (MON1234): 2560x1440 in 27", 165 Hz [External] *
+Display (Desk DK3200): 1200x1920 in 24", 60 Hz [External]
+DE: GNOME 42.9
+WM: Mutter (X11)
+WM Theme: Yaru
+Theme: Yaru [GTK3]
+Icons: Yaru [GTK3]
+Cursor: DMZ-White
+Terminal: xterm
+CPU: AMD Ryzen 7 1234 (12) @ 4.30 GHz
+GPU: NVIDIA GeForce RTX 1234 SUPER [Discrete]
+Memory: 3.61 GiB / 15.53 GiB (23%)
+Swap: 0 B / 2.00 GiB (0%)
+Disk (/): 152.38 GiB / 476.94 GiB (32%) - ext4
+Local IP (enp99s0): 192.0.2.10/24
+Locale: en_US.UTF-8
+
+[40m   [41m   [42m   [43m   [44m   [45m   [46m   [47m   [m
+[100m   [101m   [102m   [103m   [104m   [105m   [106m   [107m   [m

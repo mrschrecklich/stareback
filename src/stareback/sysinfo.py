@@ -154,6 +154,8 @@ NO_TERMINAL_KEYS = {"Terminal", "Terminal Font"}
 
 def find_fastfetch(explicit: str | None = None) -> str | None:
     if explicit:
+        if explicit.startswith("~/"):   # typed in the settings: no shell has put the home folder there
+            explicit = os.path.expanduser(explicit)
         return explicit if os.access(explicit, os.X_OK) else None
     return shutil.which("fastfetch")
 

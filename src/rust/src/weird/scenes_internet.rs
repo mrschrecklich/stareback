@@ -339,6 +339,7 @@ const TEST_CARD: Meta = Meta {
     length: 15.0,
     weight: 8.0,
     hush: true,
+    no_eye: true,
     hooks: FRAME | EYE,
     ..SCENE
 };
@@ -359,10 +360,6 @@ impl Scene for TestCard {
 
     fn ready(&self, ctx: &Ctx) -> bool {
         ctx.wall.hour == 3
-    }
-
-    fn eye(&mut self, _: &mut Ctx, _: f64, _: Grid) -> Grid {
-        Grid::new()
     }
 
     fn frame(&mut self, ctx: &mut Ctx, t: f64, _: Grid) -> Grid {
@@ -494,6 +491,7 @@ const BRAIN_FIRE: Meta = Meta {
     level: 2,
     length: 14.0,
     weight: 4.0,
+    no_eye: true,
     hooks: FRAME | EYE,
     ..SCENE
 };
@@ -511,10 +509,6 @@ impl Scene for BrainFire {
 
     fn start(&mut self, ctx: &mut Ctx) {
         self.at = ctx.middle((74, 13));
-    }
-
-    fn eye(&mut self, _: &mut Ctx, _: f64, _: Grid) -> Grid {
-        Grid::new()
     }
 
     fn frame(&mut self, ctx: &mut Ctx, t: f64, grid: Grid) -> Grid {

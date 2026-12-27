@@ -10,9 +10,10 @@ Usage: x11_check.py MODE     with the worktree at /w, the binary as $BIN, a fold
 - lock: the screen lock, over a real session bus
 - cover: what windows cover costs nothing, and is back at once when they go, by whatever way ($STAREBACK_EYES: eyes.pack)
 - beside: a window over the eye alone: the program lives on when it goes, and nothing of a scene stands still beside it
-- moving [SCENE...]: frames, the longest gap between two and processor time of scenes that move; with $PICTURES also pictures in
+- moving [SCENE...]: frames, the longest gap between two and processor time of scenes that move; with $EYES=thousand among the small eyes, with $PICTURES also pictures in
   /out, but taking one holds the X server up for 0.1 s
 - edge [SCENE...]: nothing of a scene stays in the part of a line that is left over at the screen's bottom and right
+- gone: in scenes without the big eye it goes, and comes back after them
 - clicks: the big eye squeezes shut when it is clicked on, and only then
 """
 from __future__ import annotations
@@ -157,7 +158,7 @@ def moving():
         n, name = job
         d = Desk(100 + n)
         d.do("xdotool", "mousemove", "2600", "300")
-        p = d.bg("--scene", name, "--weirdness", "odd", "--eyes", "one", "--duration", "9")
+        p = d.bg("--scene", name, "--weirdness", "odd", "--eyes", os.environ.get("EYES", "one"), "--duration", "9")
         time.sleep(3)
         a = busy(p.pid), busy(d.x), time.monotonic()
         time.sleep(3.5)
@@ -454,6 +455,9 @@ def cover():
     over, aside = "%dx%d+0+0" % size, "300x200+0+0"
     # some tools make the window manager's frame see-through, not the window; seen by the look every 2 s
     sheer = "import subprocess as s; s.run(['xprop', '-id', r.wm_frame(), '-f', '_NET_WM_WINDOW_OPACITY', '32c', %s, '_NET_WM_WINDOW_OPACITY'%s])"
+    # KDE's window manager has one more window round the frame: here the frame is put into one
+    outer = ("r.o = t.Toplevel(r); r.o.overrideredirect(1); r.o.geometry('%s'); r.o.update(); import subprocess as s; "
+             "s.run(['xdotool', 'windowreparent', str(int(r.wm_frame(), 16)), str(r.o.winfo_id())]); " % over)
     # the way it is uncovered; and how it is covered again
     ways = {
         "moved away": (f"r.geometry('{aside}')", f"r.geometry('{over}')"),
@@ -462,6 +466,8 @@ def cover():
         "see-through": ("r.attributes('-alpha', 0.5)", "r.attributes('-alpha', 1.0)"),
         "see-through frame": (sheer % ("'-set'", ", '0x7fffffff'"), sheer % ("'-remove'", "")),
         "other workspace": (("xdotool", "set_desktop", "1"), ("xdotool", "set_desktop", "0")),
+        "see-through outside": (outer + (sheer % ("'-set'", ", '0x7fffffff'")).replace("r.wm_frame()", "hex(r.o.winfo_id())"),
+                                (sheer % ("'-remove'", "")).replace("r.wm_frame()", "hex(r.o.winfo_id())")),
         "closed": ("r.destroy()", None),
     }
 
@@ -523,7 +529,7 @@ def cover():
             bad += [] if ok else [f"{name}, {way}"]
             if on:
                 tell(on)
-                time.sleep(3 if way == "see-through frame" else 1.5)
+                time.sleep(3 if way in ("see-through frame", "see-through outside") else 1.5)
                 again = share(1.5)
                 if again > 1.0:
                     bad.append(f"{name}, covered again after {way}: {again:.2f} %")
@@ -595,6 +601,35 @@ def beside():
     return len(bad)
 
 
+def gone():
+    """Bright grey left of the panel is the big eye's white. The scene begins at once and again 3 s after its
+    end: between two rounds the eye is there, during the second it is not, then it is there again."""
+    def one(n, scene, length):
+        d = Desk(n, "1920x1080")
+        d.do("xdotool", "mousemove", "1500", "900")
+        p = d.bg("--view", "card", "--scene", scene, "--weirdness", "subtle", "--eyes", "one")
+        seen, end = [], time.monotonic() + 2 * length + 11
+        while time.monotonic() < end:
+            data = subprocess.run(["import", "-window", "root", "-crop", "720x1080+0+0", "+repage", "-depth", "8", "rgb:-"],
+                                  env=d.env, capture_output=True).stdout
+            px = zip(data[::3], data[1::3], data[2::3])
+            seen.append((time.monotonic(), sum(r > 150 and max(r, g, b) - min(r, g, b) < 12 for r, g, b in px)))
+            time.sleep(0.1)
+        most = max(w for _, w in seen)
+        went = next((t for t, w in seen if w > most / 2), 0)                # it is there
+        away = [t for t, w in seen if t > went and w < most / 50]
+        back = [t for t, w in seen if away and t > away[0] and w > most / 2]
+        long = back[0] - away[0] if back else 0
+        ok = most > 500 and abs(long - length) < 1.5 and p.poll() is None
+        p.terminate()
+        said = p.communicate(timeout=9)[1].strip()
+        d.close()
+        print(f"{scene}: {most} bright pixels, gone for {long:.1f} s of {length}  {'ok' if ok else 'BAD'}; {said}")
+        return not ok
+    with ThreadPoolExecutor() as pool:
+        return sum(pool.map(lambda c: one(*c), ((100, "over-9000", 5), (101, "wake-up", 12))))
+
+
 def control():
     d, problems = Desk(100, "1920x1080"), []
 
@@ -638,4 +673,4 @@ def control():
 
 
 if __name__ == "__main__":
-    sys.exit({"cells": cells, "cost": cost, "watch": watch, "shots": shots, "control": control, "lock": lock, "clicks": clicks, "cover": cover, "beside": beside, "edge": edge, "moving": moving}[sys.argv[1]]() or 0)
+    sys.exit({"cells": cells, "cost": cost, "watch": watch, "shots": shots, "control": control, "lock": lock, "clicks": clicks, "cover": cover, "beside": beside, "edge": edge, "gone": gone, "moving": moving}[sys.argv[1]]() or 0)

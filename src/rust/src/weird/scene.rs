@@ -53,6 +53,7 @@ pub struct Meta {
     pub covers: bool,    // its eye grows over the panel: text behind it is hidden
     pub still: bool,     // nothing in it moves by itself: only the morph animates
     pub needs_eye: bool, // only when the big eye is on the screen
+    pub no_eye: bool,    // the big eye is gone meanwhile, and is not computed
     pub pupil: Pupil,    // the eye's pupil meanwhile
     pub hooks: u8,       // which of TARGET, FRAME, EYE and LOOK it uses
 }
@@ -81,12 +82,13 @@ pub const SCENE: Meta = Meta {
     covers: false,
     still: false,
     needs_eye: false,
+    no_eye: false,
     pupil: Pupil::Round,
     hooks: 0,
 };
 pub const WHISPER: Meta = Meta { level: 1, length: 8.0, hooks: FRAME, ..SCENE };
 pub const PANEL_TEXT: Meta = Meta { still: true, length: 9.0, hooks: TARGET, ..SCENE };
-pub const CARD: Meta = Meta { length: 5.0, hush: true, hooks: FRAME | EYE, ..SCENE };
+pub const CARD: Meta = Meta { length: 5.0, hush: true, no_eye: true, hooks: FRAME | EYE, ..SCENE };
 pub const LIE: Meta = Meta { still: true, level: 1, length: 8.0, hooks: TARGET, ..SCENE };
 /// For scenes of the big eye (EyeScene in Python).
 pub const EYE_SCENE: Meta = Meta { kind: Kind::Mood, rest: 7200.0, needs_eye: true, ..SCENE };
@@ -118,7 +120,7 @@ pub trait Scene {
 
     /// Changes the big eye's cells.
     fn eye(&mut self, _ctx: &mut Ctx, _t: f64, grid: Grid) -> Grid {
-        grid
+        if self.meta().no_eye { Grid::new() } else { grid }
     }
 
     /// Where the big eye looks, as pixels (x, y) from its centre; None: at the cursor.
@@ -472,10 +474,6 @@ impl Scene for Card {
 
     fn start(&mut self, ctx: &mut Ctx) {
         self.lines = (self.card)(ctx);
-    }
-
-    fn eye(&mut self, _: &mut Ctx, _: f64, _: Grid) -> Grid {
-        Grid::new()
     }
 
     fn frame(&mut self, ctx: &mut Ctx, t: f64, _: Grid) -> Grid {

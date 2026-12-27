@@ -407,6 +407,25 @@ mod tests {
         }
     }
 
+    /// As the README promises: nothing flickers and nothing is counted until it is switched on. Also in test_config.py.
+    #[test]
+    fn what_flickers_or_counts_is_off_until_switched_on() {
+        let c = Config::default();
+        assert_eq!((c.weirdness, c.watch, c.eyes), ("off", "off", "one"));
+        assert!(!c.views.contains(&"you"), "{:?}", c.views);
+        assert_eq!(read("[stareback]\n"), (c, vec![]), "an empty file switches nothing on");
+    }
+
+    /// The settings window reads the same file: test_config.py has the same test.
+    #[test]
+    fn only_a_line_feed_breaks_a_line() {
+        for odd in ['\r', '\u{b}', '\u{c}', '\u{85}', '\u{2028}', '\u{2029}'] {
+            let text = format!("a{odd}b");
+            let (c, w) = read(&format!("[stareback]\r\nnever_mention = {text}\r\n  c\r\nfps = 30\r\n"));
+            assert_eq!((c.never_mention, c.fps, w), (format!("{text},c"), 30.0, vec![]), "{odd:?}");
+        }
+    }
+
     #[test]
     fn files_that_are_no_settings_give_the_defaults() {
         assert_eq!(read("\n"), (Config::default(), vec![]));

@@ -65,6 +65,14 @@ pub struct Loose {
     pub v: Cell,
 }
 
+impl Loose {
+    /// The cells it touches; some may come twice.
+    pub fn under(&self) -> impl Iterator<Item = Pos> {
+        let (rows, cols) = ([self.row.floor(), self.row.ceil()], [self.col.floor(), self.col.ceil()]);
+        rows.into_iter().flat_map(move |r| cols.into_iter().map(move |c| (r as i32, c as i32)))
+    }
+}
+
 pub type Pos = (i32, i32); // (row, col) in screen cells
 pub type Area = (i32, i32, i32, i32); // (row, col, height, width) in screen cells
 

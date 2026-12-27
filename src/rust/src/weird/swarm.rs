@@ -6,7 +6,7 @@ use std::f64::consts::TAU;
 
 use crate::cover::{shows, Rect};
 use crate::eye::{Events, Eye, EyeShape, Hurt, LID_BASE};
-use crate::grid::{cell, hex, round, Cell, Colour, Grid, Pos};
+use crate::grid::{cell, hex, round, Cell, Colour, Grid, Loose, Pos};
 use crate::rng::Rng;
 
 use super::scene::Area;
@@ -200,6 +200,19 @@ impl Small {
         self.size.unwrap_or(Size::Speck).area(self.pos)
     }
 
+    /// Whether a letter between two cells is in its way. There may be a thousand, sixty times a second: only comparisons.
+    pub fn touched<'a>(&self, mut loose: impl Iterator<Item = &'a Loose>) -> bool {
+        let (r, c, h, w) = self.area();
+        let (rows, cols) = ((r as f64 - 1.0, (r + h) as f64), (c as f64 - 2.0, (c + w + 1) as f64));
+        loose.any(|l| l.row > rows.0 && l.row < rows.1 && l.col > cols.0 && l.col < cols.1)
+    }
+
+    /// Whether there is text in its way: in its box, or right beside it.
+    pub fn hit(&self, text: impl Fn(Pos) -> bool) -> bool {
+        let (r, c, h, w) = self.area();
+        (r..r + h).any(|r| (c - 1..=c + w).any(|c| text((r, c))))
+    }
+
     /// Its cells, without a speck's pupil.
     pub fn grid(&self) -> Grid {
         let (r, c, h, w) = self.area();
@@ -280,9 +293,7 @@ impl Small {
     /// Returns when it needs the next step (now: as soon as can be) and whether it looks different.
     fn step(&mut self, m: &Moment) -> (f64, bool) {
         let Some(size) = self.size else { return (f64::INFINITY, false) };
-        let (r, c, h, w) = self.area();
-        let hit = |g: &Grid| (r..r + h).any(|r| (c - 1..=c + w).any(|c| g.contains((r, c))));
-        if m.taken.is_some_and(hit) {
+        if m.taken.is_some_and(|g| self.hit(|pos| g.contains(pos))) {
             self.aside = m.now + ASIDE;
         }
         self.leave(self.lids <= 0.0);

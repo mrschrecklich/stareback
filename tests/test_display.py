@@ -24,6 +24,12 @@ def test_parse_xrandr_listmonitors():
                                       Monitor("DP-4", 1440, 2560, 0, 0)]
 
 
+def test_a_monitor_goes_by_its_own_name_not_by_its_outputs():
+    # the wallpaper knows only that one (display.rs); outputs come last, and there may be none
+    text = "Monitors: 2\n 0: *Wall 3840/600x1080/340+0+0  DP-1 DP-2\n 1: +Virtual 800/1x600/1+3840+0\n"
+    assert parse_monitors(text) == [Monitor("Wall", 3840, 1080, 0, 0, primary=True), Monitor("Virtual", 800, 600, 3840, 0)]
+
+
 @pytest.mark.parametrize("env, says", [
     ({"XDG_SESSION_TYPE": "wayland", "DISPLAY": ":0"}, "Wayland"),
     ({"XDG_SESSION_TYPE": "x11"}, "no X display"),

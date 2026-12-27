@@ -258,12 +258,20 @@ pub fn fallback() -> Info {
     }
 }
 
+/// `~/` at the start is the home folder: the settings file is read without a shell.
+fn at_home(path: &str, home: Option<std::ffi::OsString>) -> PathBuf {
+    match (path.strip_prefix("~/"), home) {
+        (Some(rest), Some(home)) => PathBuf::from(home).join(rest),
+        _ => path.into(),
+    }
+}
+
 /// `binary`, `logo` and `structure` as in the settings: empty means automatic.
 pub fn collect(binary: &str, logo: &str, structure: &str) -> Info {
     let path = if binary.is_empty() {
         which("fastfetch")
     } else {
-        Some(PathBuf::from(binary)).filter(|p| is_executable(p))
+        Some(at_home(binary, std::env::var_os("HOME"))).filter(|p| is_executable(p))
     };
     match path {
         Some(path) => match from_fastfetch(&path.display().to_string(), logo, structure) {
@@ -290,6 +298,16 @@ mod tests {
         let colours: Vec<_> = rows[1].iter().map(|(_, c)| *c).collect();
         assert_eq!(colours, [BRIGHT[1], DEFAULT_FG, hex("#ff0000"), hex("#010203")]);
         assert_eq!(strip_ansi("\x1b[40m   \x1b[mx\x1b[2J"), "   x\x1b[2J");
+    }
+
+    #[test]
+    fn a_tilde_is_the_home_folder() {
+        let home = || Some("/home/nora".into());
+        assert_eq!(at_home("~/bin/fastfetch", home()), PathBuf::from("/home/nora/bin/fastfetch"));
+        for path in ["/usr/bin/fastfetch", "~nora/fastfetch", "bin/~/fastfetch"] {
+            assert_eq!(at_home(path, home()), PathBuf::from(path));
+        }
+        assert_eq!(at_home("~/x", None), PathBuf::from("~/x"));
     }
 
     #[test]

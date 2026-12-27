@@ -73,6 +73,17 @@ def test_without_the_program_start_says_so_instead_of_failing(monkeypatch):
     assert Window().started(False) is False
 
 
+def test_without_the_program_no_copy_of_the_settings_stays(monkeypatch, tmp_path):
+    monkeypatch.setattr(control, "default_pidfile", lambda: tmp_path / "pid")
+    monkeypatch.setattr(autostart, "command", lambda: ["/nowhere/stareback"])
+    a = settings_tk.Actions(tmp_path / "config.ini")
+    for call in (lambda: a.play(config.defaults(), "dvd"), a.start):
+        a.try_file().write_text("from before")
+        with pytest.raises(FileNotFoundError) as e:
+            call()
+        assert settings_tk.why(e.value) == settings_tk.NO_PROGRAM and not a.try_file().exists()
+
+
 def test_a_tried_scene_gets_the_window_s_settings_in_a_file_of_its_own(actions, tmp_path):
     values = dict(config.defaults(), real_light="night")
     actions.play(values, "real-birth")

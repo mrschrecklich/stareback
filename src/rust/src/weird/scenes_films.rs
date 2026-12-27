@@ -110,13 +110,10 @@ impl Scene for Standoff {
             help: "three eyes, each watching the next",
             length: 11.0,
             hush: true,
+            no_eye: true,
             hooks: FRAME | EYE,
             ..FILM
         }
-    }
-
-    fn eye(&mut self, _: &mut Ctx, _: f64, _: Grid) -> Grid {
-        Grid::new()
     }
 
     fn frame(&mut self, ctx: &mut Ctx, t: f64, _: Grid) -> Grid {
@@ -261,6 +258,7 @@ impl Scene for WakeUp {
             help: "green letters typed by someone who knows your name",
             length: 12.0,
             hush: true,
+            no_eye: true,
             hooks: FRAME | EYE,
             ..FILM
         }
@@ -268,10 +266,6 @@ impl Scene for WakeUp {
 
     fn start(&mut self, ctx: &mut Ctx) {
         self.lines = WAKE_UP_LINES.iter().map(|x| ctx.say(x)).collect();
-    }
-
-    fn eye(&mut self, _: &mut Ctx, _: f64, _: Grid) -> Grid {
-        Grid::new()
     }
 
     fn frame(&mut self, ctx: &mut Ctx, t: f64, _: Grid) -> Grid {
@@ -722,6 +716,7 @@ impl Scene for Crawl {
             length: 36.0,
             hush: true,
             rest: 2.0 * DAY,
+            no_eye: true,
             hooks: FRAME | EYE,
             ..FILM
         }
@@ -734,10 +729,6 @@ impl Scene for Crawl {
         for (_, _, text) in ctx.panel_rows.iter().filter(|r| r.2.contains(": ")) {
             self.lines.extend(draw::wrap(text, 44));
         }
-    }
-
-    fn eye(&mut self, _: &mut Ctx, _: f64, _: Grid) -> Grid {
-        Grid::new()
     }
 
     fn frame(&mut self, ctx: &mut Ctx, t: f64, _: Grid) -> Grid {

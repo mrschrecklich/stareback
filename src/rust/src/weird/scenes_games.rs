@@ -187,6 +187,7 @@ impl Scene for Pong {
             help: "two eyes play with a pupil",
             length: 22.0,
             hush: true,
+            no_eye: true,
             hooks: FRAME | EYE,
             ..GAME
         }
@@ -194,10 +195,6 @@ impl Scene for Pong {
 
     fn start(&mut self, _: &mut Ctx) {
         self.game = None;
-    }
-
-    fn eye(&mut self, _: &mut Ctx, _: f64, _: Grid) -> Grid {
-        Grid::new()
     }
 
     fn frame(&mut self, ctx: &mut Ctx, t: f64, _: Grid) -> Grid {

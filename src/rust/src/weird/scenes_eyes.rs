@@ -213,6 +213,7 @@ const ANGEL: Meta = Meta {
     weight: 1.2,
     rest: 5.0 * DAY,
     hush: true,
+    no_eye: true,
     hooks: FRAME | EYE,
     ..SCENE
 };
@@ -221,10 +222,6 @@ const GOLD: Colour = hex("#e8c56a");
 impl Scene for Angel {
     fn meta(&self) -> &Meta {
         &ANGEL
-    }
-
-    fn eye(&mut self, _: &mut Ctx, _: f64, _: Grid) -> Grid {
-        Grid::new()
     }
 
     fn frame(&mut self, ctx: &mut Ctx, t: f64, _: Grid) -> Grid {

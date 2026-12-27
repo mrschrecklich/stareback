@@ -12,6 +12,7 @@ import configparser
 import math
 import os
 import re
+import stat
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -129,7 +130,8 @@ def parse_value(field: Field, text: str):
             raise ValueError(f"expected none or a list of {', '.join(field.options)}")
         return tuple(n for n in field.options if n in names)
     # one line in the file: what came after a line break would be read as other settings
-    text = ("," if field.name == "never_mention" else " ").join(t.strip() for t in text.splitlines() if t.strip())
+    # (only at \n, as the wallpaper splits it: str.splitlines knows eight more line breaks)
+    text = ("," if field.name == "never_mention" else " ").join(t.strip() for t in text.split("\n") if t.strip())
     if not text and not field.optional:
         raise ValueError("must not be empty")
     return text
@@ -155,7 +157,7 @@ def load(path: Path | None = None) -> tuple[dict, list[str]]:
     # strict=False: a duplicated key keeps its last value instead of failing the whole file
     cp = configparser.ConfigParser(interpolation=None, strict=False)
     try:
-        text = path.read_text(encoding="utf-8")
+        text = path.read_bytes().decode("utf-8")    # not read_text: it takes a lone \r for a line break
     except FileNotFoundError:
         return values, warnings
     except (OSError, UnicodeDecodeError) as e:
@@ -189,10 +191,15 @@ def load(path: Path | None = None) -> tuple[dict, list[str]]:
     return values, warnings
 
 
-def save(values: dict, path: Path | None = None, mode: int = 0o666) -> Path:
+def save(values: dict, path: Path | None = None, mode: int | None = None) -> Path:
     """Write every setting (defaults included, so the file documents itself); atomic replace.
-    `mode`: who may read it, before the umask."""
+    `mode`: who may read it. None: whoever could before; a new file as the umask says."""
     path = path or default_path()
+    if mode is None:
+        try:
+            mode = stat.S_IMODE(path.stat().st_mode)
+        except FileNotFoundError:
+            pass
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = ["# stareback settings. Command-line flags override these.", f"[{SECTION}]"]
     for f in FIELDS:
@@ -200,7 +207,10 @@ def save(values: dict, path: Path | None = None, mode: int = 0o666) -> Path:
         lines.append(f"{f.name} = {format_value(f, values.get(f.name, f.default))}")
     tmp = path.with_suffix(".ini.tmp")
     tmp.unlink(missing_ok=True)
-    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode), "w", encoding="utf-8") as f:
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666 if mode is None else 0o600)
+    with open(fd, "w", encoding="utf-8") as f:
+        if mode is not None:
+            os.fchmod(fd, mode)
         f.write("\n".join(lines) + "\n")
     os.replace(tmp, path)
     return path

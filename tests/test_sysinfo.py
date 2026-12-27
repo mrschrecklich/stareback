@@ -112,6 +112,17 @@ def _gone(pid: int) -> bool:
     return state == "Z"            # killed, waiting for its new parent to reap it
 
 
+def test_the_home_folder_may_be_written_as_a_tilde(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    program = tmp_path / "bin" / "fastfetch"
+    program.parent.mkdir()
+    program.write_text("#!/bin/sh\n")
+    assert sysinfo.find_fastfetch("~/bin/fastfetch") is None      # not executable yet
+    program.chmod(0o755)
+    assert sysinfo.find_fastfetch("~/bin/fastfetch") == str(program)
+    assert sysinfo.find_fastfetch("~nobody/bin/fastfetch") is None
+
+
 def test_a_hanging_fastfetch_is_killed_with_its_shell(tmp_path, monkeypatch):
     monkeypatch.setenv("SHELL", "/bin/sh")
     pidfile = tmp_path / "pid"

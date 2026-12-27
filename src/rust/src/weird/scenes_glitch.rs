@@ -283,13 +283,10 @@ impl Scene for Panic {
             length: 11.0,
             rest: 3.0 * DAY,
             hush: true,
+            no_eye: true,
             hooks: FRAME | EYE,
             ..GLITCH
         }
-    }
-
-    fn eye(&mut self, _: &mut Ctx, _: f64, _: Grid) -> Grid {
-        Grid::new()
     }
 
     fn frame(&mut self, ctx: &mut Ctx, t: f64, _: Grid) -> Grid {

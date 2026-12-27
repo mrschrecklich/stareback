@@ -27,7 +27,6 @@ use crate::weird::facts::{you_panel, WIDTH as YOU_WIDTH};
 use crate::weird::scene::Area;
 use crate::weird::swarm;
 
-const MIN_EYE: (i32, i32) = (12, 6); // the smallest box an eye is drawn in (cols, rows)
 const REAL_FPS: f64 = 60.0; // of the real eye while it moves
 const LOWER_EVERY: f64 = 5.0; // seconds between lower() calls
 const SCREEN_EVERY: f64 = 5.0; // seconds between blanked-screen checks
@@ -274,9 +273,7 @@ impl Background {
         if self.cfg.eye {
             let (w, h) = views::logo_box(&info, true);
             let same = self.eye.as_ref().is_some_and(|e| (e.shape.width, e.shape.height) == (w, h));
-            if w < MIN_EYE.0 || h < MIN_EYE.1 {
-                self.eye = None; // no room: the (small) logo stays
-            } else if !same {
+            if !same {
                 let (cw, ch) = self.paint.cell();
                 let mut eye = Eye::new(EyeShape::new(w, h, ch as f64 / cw as f64), info.accent, self.cfg.bg);
                 if let Some(old) = self.eye.take() {
@@ -403,6 +400,10 @@ impl Background {
         if let Some(g) = self.scene_grid.take() {
             self.morph.show(g);
         }
+        if std::mem::take(&mut self.eye_out) {
+            // the eye may be under a window and not drawn for long, but not all a scene drew is
+            self.paint.show(Layer::Eye, &Grid::new());
+        }
         if let Some(eye) = &mut self.eye {
             (eye.pupil_shape, eye.lid_base) = (Default::default(), LID_BASE);
         }
@@ -526,6 +527,16 @@ impl Background {
                 self.unlight();
                 if std::mem::take(&mut self.eye_out) {
                     self.paint.show(Layer::Eye, &Grid::new()); // what a scene left beside the window
+                }
+                return Ok(());
+            }
+            if w.no_eye() {
+                // the scene still wants the cursor, at its own rate
+                (self.eye_missed, self.eye_rests, self.eye_out) = (true, false, false);
+                self.due.eye = now + 1.0 / scene_fps.unwrap_or(self.cfg.eye_fps);
+                self.unlight();
+                if std::mem::take(&mut self.eye_shown) {
+                    self.paint.show(Layer::Eye, &Grid::new());
                 }
                 return Ok(());
             }
@@ -662,6 +673,9 @@ impl Background {
             if let Some(w) = &mut self.weird {
                 let grid = w.frame(now, grid);
                 self.paint.show(Layer::Text, &grid);
+                if self.due.swarm > now && w.crowds(&grid) {
+                    self.due.swarm = now; // while the cursor rests they look only three times a second
+                }
                 self.scene_grid = Some(grid);
             }
             self.text_out = true;

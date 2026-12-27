@@ -107,6 +107,38 @@ def test_a_file_from_before_a_setting_was_added_goes_on_working(tmp_path):
     assert values["real_colour"] == "auto" and len(warnings) == 1
 
 
+def test_what_flickers_or_counts_is_off_until_switched_on(tmp_path):
+    # as the README promises; the window writes every setting, so its own defaults count too. Also in config.rs
+    config.save(config.defaults(), tmp_path / "config.ini")
+    for values in (config.defaults(), config.load(tmp_path / "config.ini")[0]):
+        assert (values["weirdness"], values["watch"], values["eyes"]) == ("off", "off", "one")
+        assert "you" not in values["views"]
+
+
+def test_saving_keeps_who_may_read_the_file(tmp_path):
+    p = tmp_path / "config.ini"
+    config.save(config.defaults(), p)
+    new = p.stat().st_mode & 0o777
+    (tmp_path / "other").touch()
+    assert new == (tmp_path / "other").stat().st_mode & 0o777    # as the umask says
+    for mode in (0o600, 0o640, 0o664):
+        p.chmod(mode)
+        config.save(config.defaults(), p)
+        assert p.stat().st_mode & 0o777 == mode
+
+
+def test_only_a_line_feed_breaks_a_line_as_in_the_wallpaper(tmp_path):
+    # str.splitlines knows these too; config.rs has the same test
+    p = tmp_path / "config.ini"
+    for odd in "\r\v\f\x85\u2028\u2029":
+        text = f"a{odd}b"
+        assert config.parse_value(config.BY_NAME["never_mention"], text) == text
+        p.write_bytes(f"[stareback]\r\nnever_mention = {text}\r\n  c\r\nfps = 30\r\n".encode())
+        values, warnings = config.load(p)
+        assert (values["never_mention"], values["fps"], warnings) == (f"{text},c", 30.0, [])
+        assert config.load(config.save(values, p)) == (values, [])
+
+
 def test_line_breaks_never_make_other_settings(tmp_path):
     # pasted into the window's field, or a list written over several lines
     nasty = "keepassxc\n signal\r\n\nweirdness = unhinged\nwatch = full\n"

@@ -176,6 +176,59 @@ def test_escape_with_unsaved_changes_asks_once_then_closes(window, monkeypatch):
     assert closed == [True]
 
 
+def test_the_title_bar_s_close_button_asks_like_escape(window, monkeypatch):
+    w, a = window
+    closed = []
+    monkeypatch.setattr(w, "close", lambda: closed.append(True))
+    button = w.root.tk.call("wm", "protocol", w.root._w, "WM_DELETE_WINDOW")
+    focus(w, "font")
+    key(w, "Return")
+    w.entry.delete(0, "end")
+    w.entry.insert(0, "Liberation Mono")                 # still in the typing field
+    w.root.tk.eval(button)
+    assert closed == [] and "unsaved" in w.model.message and w.model.values["font"] == "Liberation Mono"
+    w.root.tk.eval(button)
+    assert closed == [True]
+    w.model.mark_saved()
+    w.closing = False
+    w.root.tk.eval(button)                               # nothing to lose: at once
+    assert closed == [True, True]
+
+
+@pytest.mark.parametrize("keysym", ["Return", "KP_Enter"])
+def test_both_enter_keys_keep_what_was_typed(window, keysym):
+    w, _ = window
+    focus(w, "logo")
+    key(w, "Return")
+    w.entry.insert(0, "arch")
+    assert w.entry.bind(f"<{keysym}>")
+    entry_key(w, keysym)
+    assert w.entry is None and w.model.values["logo"] == "arch"
+
+
+@pytest.mark.parametrize("error, says", [
+    (FileNotFoundError(2, "No such file or directory", "/usr/bin/stareback"), "not installed"),
+    (PermissionError(13, "Permission denied", "/usr/bin/stareback"), "Permission denied (/usr/bin/stareback)"),
+    (OSError(28, "No space left on device"), "could not start it: No space left on device"),
+])
+def test_play_start_and_apply_say_what_went_wrong(window, monkeypatch, error, says):
+    from stareback import autostart
+    monkeypatch.setattr(autostart, "command", lambda: ["/usr/bin/stareback"])
+    w, a = window
+    w.set_scenes([Scene("angel", "be not afraid")])
+
+    def fails(*_, **__):
+        raise error
+    a.play = a.start = fails
+    w.perform("play")
+    assert says in w.model.message and w.model.playing == ""
+    w.perform("start")
+    assert says in w.model.message
+    w.on = True
+    w.perform("apply")
+    assert w.model.message.startswith("saved. ") and says in w.model.message
+
+
 def test_keys_change_toggle_and_ctrl_s_applies(window):
     w, a = window
     focus(w, "eye")
@@ -234,7 +287,7 @@ def test_f2_turns_the_page_and_forget_goes_to_the_actions(window):
 def test_a_haunted_background_objects_once_and_then_obeys(window, monkeypatch):
     w, a = window
     later = []
-    monkeypatch.setattr(w.root, "after", lambda ms, fn=None: later.append(fn))
+    monkeypatch.setattr(w, "later", lambda seconds, call: later.append(call))
     w.model.values["weirdness"] = "unhinged"
     w.model.mark_saved()
     w.model.values["weirdness"] = "off"

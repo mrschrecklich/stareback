@@ -19,6 +19,7 @@ from pathlib import Path
 from . import autostart, config, control, display, eye as eyemod, livestats, sysinfo, views
 from .morph import Morph
 from .settings_model import AUTO, FOCUSABLE, PAGES, ROWS, WIDTH, Model, Segment
+from .timers import Timers
 from .weird import LEVELS, Scene, forget, parse_scenes
 
 FONT = ("DejaVu Sans Mono", 11)
@@ -27,8 +28,8 @@ DIM = "#5c6370"
 OK = "#98c379"
 WARN = "#e5c07b"
 PREVIEW_MAX_H = 260
-FRAME_MS = 33
-EYE_MS = 50
+FRAME = 0.033             # seconds
+EYE_FRAME = 0.05
 
 # how much of a cell a glyph inks, for the miniature (0 blank .. 1 solid)
 INK = {" ": 0.0, "█": 1.0, "▓": 0.75, "▒": 0.5, "░": 0.3, "▁": 0.15, "▂": 0.25, "▃": 0.4,
@@ -67,6 +68,14 @@ SETTLE = 3.5         # seconds until a start or a stop shows in what `running` f
 NO_PROGRAM = "the background's program, stareback, is not installed"
 
 
+def why(e: OSError) -> str:
+    """What to say when the background could not be started."""
+    if isinstance(e, FileNotFoundError) and e.filename == autostart.command()[0]:
+        return NO_PROGRAM
+    said = e.strerror or str(e) or type(e).__name__
+    return f"could not start it: {said}" + (f" ({e.filename})" if e.filename else "")
+
+
 class Actions:
     """What the window's buttons and toggles do to the system; replaced in tests."""
 
@@ -95,8 +104,10 @@ class Actions:
         return forget()
 
     def start(self, replace: bool = False) -> None:
-        self.launch(autostart.command() + (["--replace"] if replace else []))
-        self.try_file().unlink(missing_ok=True)
+        try:
+            self.launch(autostart.command() + (["--replace"] if replace else []))
+        finally:
+            self.try_file().unlink(missing_ok=True)
 
     def launch(self, cmd: list[str]) -> None:
         """The one started before may not have written its pidfile yet: it is ended by itself, or
@@ -122,7 +133,11 @@ class Actions:
         of their own: the settings file stays as it is."""
         path = self.try_file()
         config.save(values, path, mode=0o600)
-        self.launch(autostart.command() + ["--replace", "--config", str(path), "--scene", scene])
+        try:
+            self.launch(autostart.command() + ["--replace", "--config", str(path), "--scene", scene])
+        except OSError:
+            path.unlink(missing_ok=True)
+            raise
 
     def stop(self) -> None:
         self.end_child()
@@ -147,7 +162,8 @@ class SettingsWindow:
             more = f" (+{len(warnings) - 1} more)" if len(warnings) > 1 else ""
             self.model.message = warnings[0].split(": ", 1)[-1] + more
         self.refused = False           # the eye has objected to being turned down
-        self.closing = False           # Escape once with unsaved changes: say so first
+        self.closing = False           # asked to close once with unsaved changes: say so first
+        self.problem = ""              # why the background did not start
         self.stopper: threading.Thread | None = None
         self.before_try: bool | None = None    # while a scene plays: whether the background ran before
         # whether the background is on, a tried scene aside: what this window did last, and once that
@@ -156,6 +172,9 @@ class SettingsWindow:
         self.root = tk.Tk(className="stareback-settings")
         self.root.title("stareback settings")
         self.root.resizable(False, False)
+        self.timers = Timers(self.root)
+        self.later = self.timers.later
+        self.root.bind("<Destroy>", lambda e: self.timers.close() if e.widget is self.root else None)
         self.font = tkfont.Font(family=FONT[0], size=FONT[1])
         self.bold = tkfont.Font(family=FONT[0], size=FONT[1], weight="bold")
         self.cw, self.ch = self.font.measure("M"), self.font.metrics("linespace")
@@ -192,9 +211,9 @@ class SettingsWindow:
         self.refresh(first=True)
         self.root.bind("<Key>", self.on_key)
         self.text.bind("<Button-1>", self.on_click)
-        self.root.protocol("WM_DELETE_WINDOW", self.close)
-        self.root.after(2000, self.poll_status)
-        self.root.after(EYE_MS, self.eye_tick)
+        self.root.protocol("WM_DELETE_WINDOW", self.on_close_button)
+        self.later(2.0, self.poll_status)
+        self.later(EYE_FRAME, self.eye_tick)
         threading.Thread(target=self.load_info, daemon=True).start()
         threading.Thread(target=self.load_scenes, daemon=True).start()
 
@@ -206,7 +225,7 @@ class SettingsWindow:
         asked = self.asked()
         info = sysinfo.collect(*(v or None for v in asked))
         ff = fastfetch_status(asked[0])
-        self.root.after(0, lambda: self.set_info(info, ff, asked))
+        self.later(0, lambda: self.set_info(info, ff, asked))
 
     def set_info(self, info: sysinfo.Info, ff: str, asked: tuple | None = None) -> None:
         if asked is not None and asked != self.asked():
@@ -221,7 +240,7 @@ class SettingsWindow:
             scenes = self.actions.scenes()
         except (OSError, subprocess.SubprocessError):
             scenes = []
-        self.root.after(0, lambda: self.set_scenes(scenes))
+        self.later(0, lambda: self.set_scenes(scenes))
 
     def set_scenes(self, scenes: list[Scene]) -> None:
         self.model.scenes = scenes
@@ -242,7 +261,7 @@ class SettingsWindow:
     def poll_status(self) -> None:
         self.refresh_status()
         self.refresh()
-        self.root.after(2000, self.poll_status)
+        self.later(2.0, self.poll_status)
 
     # -- colours ------------------------------------------------------------------------------------
     def colour(self, seg: Segment) -> str:
@@ -283,7 +302,7 @@ class SettingsWindow:
         now = time.monotonic()
         self.draw(self.morph.render(now))
         if self.morph.animating(now):
-            self.root.after(FRAME_MS, self.animate)
+            self.later(FRAME, self.animate)
         else:
             self.draw(self.morph.render(now))
             self.animating = False
@@ -404,7 +423,7 @@ class SettingsWindow:
                     self.paint(self.image, grid, bg, clear_box=(c0, r0, w, h))
                     self.eye_grid = grid
         if not force:
-            self.root.after(EYE_MS, self.eye_tick)
+            self.later(EYE_FRAME, self.eye_tick)
 
     # -- input ----------------------------------------------------------------------------------------
     def on_key(self, e) -> None:
@@ -436,6 +455,11 @@ class SettingsWindow:
         elif k == "Escape":
             action = "close"
         self.perform(action)
+
+    def on_close_button(self) -> None:
+        """The title bar's: as Escape, but what is being typed counts as a change."""
+        self.end_edit(commit=True)
+        self.perform("close")
 
     def on_click(self, e) -> None:
         self.closing = False
@@ -526,7 +550,7 @@ class SettingsWindow:
             self.settle()
             replace = self.on or bool(m.status.get("running")) or self.before_try is not None
             self.forget_try()
-            m.message = "starting…" if self.started(replace) else NO_PROGRAM
+            m.message = "starting…" if self.started(replace) else self.problem
         elif action == "play":
             self.play()
         elif action == "end":
@@ -535,13 +559,13 @@ class SettingsWindow:
             self.forget_try()
             self.stop()
             m.message = "stopping…"
-            self.root.after(3200, self.after_stop)
+            self.later(3.2, self.after_stop)
         elif action == "forget":
             m.message = ("everything forgotten. who are you?" if a.forget()
                          else "there was nothing to forget")
         elif action == "apply" and self.refuses():
             m.message = "I'm sorry. I'm afraid I can't do that."
-            self.root.after(1800, lambda: self.perform("apply"))
+            self.later(1.8, lambda: self.perform("apply"))
         elif action == "apply":
             a.save(m.values)
             m.mark_saved()
@@ -549,18 +573,18 @@ class SettingsWindow:
                 m.message = "saved; the scene ends"
             elif self.on:
                 m.message = ("saved; the background restarts with the new settings" if self.started(True)
-                             else "saved. " + NO_PROGRAM)
+                             else "saved. " + self.problem)
             else:
                 m.message = "saved"
         elif action == "close":
             if m.dirty and not self.closing:
                 self.closing = True
-                m.message = "unsaved changes: Esc again closes without saving, Ctrl+S saves"
+                m.message = "unsaved changes: Esc or closing again drops them, Ctrl+S saves"
             else:
                 self.close()
                 return
         if action in ("autostart", "start", "stop", "apply", "play", "end"):
-            self.root.after(600, self.refresh_status)
+            self.later(0.6, self.refresh_status)
             self.refresh_status()
         self.refresh()
 
@@ -576,8 +600,8 @@ class SettingsWindow:
         try:
             # Watch counts only once it was applied
             a.play(dict(m.values, watch=m.saved["watch"]), name)
-        except OSError:
-            m.message = NO_PROGRAM
+        except OSError as e:
+            m.message = why(e)
             return
         if self.before_try is None:
             self.before_try = self.on
@@ -618,7 +642,8 @@ class SettingsWindow:
             self.actions.start(replace=replace)
             self.on, self.settled = True, time.monotonic() + SETTLE
             return True
-        except OSError:
+        except OSError as e:
+            self.problem = why(e)
             return False
 
     def refuses(self) -> bool:

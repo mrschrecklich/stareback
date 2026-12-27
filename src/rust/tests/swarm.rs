@@ -5,7 +5,7 @@ mod stage;
 use stareback::cover::Rect;
 use stareback::display::fit_font_size;
 use stareback::font::Font;
-use stareback::grid::{hex, Grid};
+use stareback::grid::{cell, hex, Grid, Loose};
 use stareback::rng::Rng;
 use stareback::views::{card_panel, content_size, hardware_panel, stats_panel, Layout};
 use stareback::weird::scene::Area;
@@ -445,6 +445,55 @@ fn eyes_of_every_size_step_aside_for_text() {
 }
 
 // --- the scenes that use them -------------------------------------------------------------------------
+
+/// `crowds` tells the renderer, which else asks them only three times a second, exactly when one of them is in the way.
+#[test]
+fn an_eye_in_the_way_is_noticed_at_once() {
+    let mut s = Stage::new(3440, 1440, (12, 24), |c| c.eyes = "thousand");
+    let mut now = 5.0;
+    s.engine.ctx.swarm.as_mut().unwrap().step(now, (0.0, 0.0), 0.0, None, |_, _| ());
+    let (r, c, h, w) = s.engine.ctx.swarm.as_ref().unwrap().eyes.iter().find(|e| e.out && e.size == Some(Size::Drawn)).unwrap().area();
+    assert!(!s.engine.crowds(&Grid::new()));
+    for (r, c, hit) in [(r, c - 1, true), (r + h - 1, c + w, true), (r, c - 2, false), (r - 1, c, false), (r + h, c, false)] {
+        let mut g = Grid::new();
+        g.set((r, c), 'x', hex("#ffffff"));
+        assert_eq!(s.engine.crowds(&g), hit, "{r}, {c}");
+        let out = |s: &Swarm| s.eyes.iter().filter(|e| e.out).count();
+        let sw = s.engine.ctx.swarm.as_mut().unwrap();
+        let before = out(sw);
+        now += 0.1;
+        sw.step(now, (0.0, 0.0), 0.0, Some(&g), |_, _| ());
+        assert_eq!(out(sw), before - hit as usize, "as the step itself finds");
+        settle(sw, &mut now, (0.0, 0.0)); // and it comes back
+        assert_eq!(out(sw), before);
+        sw.step(now, (0.0, 0.0), 0.0, Some(&g), |_, _| ());
+        assert!(!s.engine.crowds(&g), "it has stepped aside");
+        settle(s.engine.ctx.swarm.as_mut().unwrap(), &mut now, (0.0, 0.0));
+    }
+}
+
+/// The same for a letter between the cells: in the way exactly if one of the cells it touches is.
+#[test]
+fn a_loose_letter_is_in_the_way_where_its_cells_are() {
+    let mut s = Stage::new(3440, 1440, (12, 24), |c| c.eyes = "thousand");
+    s.engine.ctx.swarm.as_mut().unwrap().step(5.0, (0.0, 0.0), 0.0, None, |_, _| ());
+    let (mut hits, mut misses) = (0, 0);
+    for e in s.engine.ctx.swarm.as_ref().unwrap().eyes.iter().filter(|e| e.out) {
+        let (r, c, h, w) = e.area();
+        for row in [r - 2, r - 1, r, r + h - 1, r + h] {
+            for col in [c - 3, c - 2, c - 1, c + w, c + w + 1] {
+                for (dr, dc) in [(0.0, 0.0), (0.3, 0.0), (0.0, 0.3), (0.5, 0.7)] {
+                    let l = Loose { row: row as f64 + dr, col: col as f64 + dc, v: cell('x', hex("#ffffff")) };
+                    let cells: Vec<_> = l.under().collect();
+                    let want = e.hit(|pos| cells.contains(&pos));
+                    assert_eq!(e.touched([&l].into_iter()), want, "{:?}: {}, {}", e.area(), l.row, l.col);
+                    *(if want { &mut hits } else { &mut misses }) += 1;
+                }
+            }
+        }
+    }
+    assert!(hits > 100 && misses > 100, "{hits}, {misses}");
+}
 
 fn desk(eyes: &'static str) -> Stage {
     Stage::new(3440, 1440, (12, 24), |c| c.eyes = eyes)

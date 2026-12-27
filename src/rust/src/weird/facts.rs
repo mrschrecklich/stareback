@@ -193,12 +193,27 @@ pub fn you_panel(info: &Info, lines: &[(String, String)]) -> Panel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::grid::hex;
     use crate::schedule::Date;
 
     #[test]
     fn numbers_have_separators() {
         assert_eq!((number(9412), number(1234567), number(12)), ("9,412".into(), "1,234,567".into(), "12".into()));
         assert_eq!((distance(812.4), distance(1200.0)), ("812 m".into(), "1.20 km".into()));
+    }
+
+    #[test]
+    fn the_you_panel_looks_like_the_card() {
+        let info = Info { title: "nora@nora-PC".into(), lines: vec![], logo: vec![], accent: hex("#e95420") };
+        let long = "x".repeat(WIDTH as usize);
+        let panel = you_panel(&info, &[("Keystrokes".into(), "9,412".into()), ("File".into(), long)]);
+        let text: Vec<String> = panel.iter().map(|row| row.iter().map(|p| p.text.as_str()).collect()).collect();
+        assert_eq!(text[..3], ["nora@desk", "---------", "Keystrokes: 9,412"]);
+        assert_eq!((text[3].starts_with("File: xxx"), len(&text[3])), (true, WIDTH), "cut at the panel's edge");
+        assert_eq!((panel[2][0].dx, panel[2][1].dx), (0, 10), "the value follows its key");
+        assert_eq!((panel[2][0].colour, panel[2][1].colour), (info.accent, FG));
+        let nobody = you_panel(&Info { title: String::new(), ..info }, &[]);
+        assert_eq!(nobody[0][0].text, "you@desk");
     }
 
     #[test]

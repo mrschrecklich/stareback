@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Callable, Mapping
 
 MONITOR_RE = re.compile(
-    r"^\s*\d+:\s+\+?(\*?)\S+\s+(\d+)/\d+x(\d+)/\d+([+-]\d+)([+-]\d+)\s+(\S+)\s*$")
+    r"^\s*\d+:\s+\+?(\*?)(\S+)\s+(\d+)/\d+x(\d+)/\d+([+-]\d+)([+-]\d+)(?:\s.*)?$")
 
 # the share of the monitor the content may fill when the font size is automatic: it gives the
 # 15 pt on a 3440x1440 ultrawide. Where that would make cells
@@ -33,12 +33,14 @@ class Monitor:
 
 
 def parse_monitors(text: str) -> list[Monitor]:
-    """Parse `xrandr --listmonitors`; a `*` before the name marks the primary monitor."""
+    """Parse `xrandr --listmonitors`; a `*` before the name marks the primary monitor.
+    The outputs it is on come last; one that spans several has a name of its own, which the
+    wallpaper goes by."""
     out = []
     for line in text.splitlines():
         m = MONITOR_RE.match(line)
         if m:
-            star, w, h, x, y, name = m.groups()
+            star, name, w, h, x, y = m.groups()
             out.append(Monitor(name, int(w), int(h), int(x), int(y), primary=star == "*"))
     return out
 

@@ -34,6 +34,8 @@ const EVENT_GAP: [f64; 5] = [f64::INFINITY, 120.0, 60.0, 30.0, 10.0];
 // mean seconds between two real eyes
 const REAL_GAPS: [f64; 5] = [f64::INFINITY, 7200.0, 1800.0, 720.0, 300.0];
 const SAVE_EVERY: f64 = 60.0;
+// what is still true when somebody looks at last; of the others the moment is over by then
+const LASTING: [Event; 6] = ["achievement", "birthday", "neglected", "forgotten", "over9000", "keys10000"];
 const MARKS: [(i64, Event); 2] = [(9001, "over9000"), (10000, "keys10000")];
 
 pub fn load_scenes() -> Vec<Box<dyn Scene>> {
@@ -496,6 +498,7 @@ impl Engine {
             self.next_real = now + self.ctx.rng.uniform(4.0, 40.0);
         }
         if !self.seen(false) {
+            self.pending.retain(|e| LASTING.contains(e));
             if now >= self.next_at {
                 self.next_at = now + self.ctx.rng.uniform(2.0, 20.0);
             }
@@ -759,13 +762,17 @@ impl Engine {
     pub fn taken(&self, grid: &Grid) -> Grid {
         let mut all = grid.clone();
         for l in self.loose.iter().flatten() {
-            for r in [l.row.floor(), l.row.ceil()] {
-                for c in [l.col.floor(), l.col.ceil()] {
-                    all.put((r as i32, c as i32), l.v);
-                }
+            for pos in l.under() {
+                all.put(pos, l.v);
             }
         }
         all
+    }
+
+    /// Whether a small eye that can be seen is on one of these cells and has to step aside now.
+    pub fn crowds(&self, grid: &Grid) -> bool {
+        let Some(swarm) = &self.ctx.swarm else { return false };
+        swarm.eyes.iter().filter(|e| e.out).any(|e| e.hit(|pos| grid.contains(pos)) || e.touched(self.loose.iter().flatten()))
     }
 
     pub fn eye(&mut self, now: f64, grid: Grid) -> Grid {
@@ -785,6 +792,11 @@ impl Engine {
             }
         }
         out
+    }
+
+    /// The scene shows no big eye: there is nothing to compute or to draw of it.
+    pub fn no_eye(&self) -> bool {
+        self.active().is_some_and(|s| s.no_eye)
     }
 
     /// The scene changes the eye's cells, so they are drawn at its frame rate.
@@ -1080,6 +1092,23 @@ mod tests {
         assert_eq!(e.ctx.state.last_shown("back"), day().timestamp);
         e.cfg.messages = false;
         assert!(!e.allowed(e.scenes[0].meta()));
+    }
+
+    /// After hours under a window nobody wants to hear of all that happened meanwhile.
+    #[test]
+    fn under_a_window_only_lasting_events_wait() {
+        let mut e = engine("odd");
+        const BACK: Meta = Meta { name: "back", event: "return", ..WHISPER };
+        const CAKE: Meta = Meta { name: "cake", event: "birthday", ..WHISPER };
+        e.scenes = vec![Box::new(Whisper::new(BACK, &["hello again"])), Box::new(Whisper::new(CAKE, &["cake"]))];
+        let c = &e.ctx;
+        let all = crate::cover::Rect { x: 0, y: 0, w: c.cols * c.cw, h: c.rows * c.ch };
+        e.cover(&[all]);
+        e.pending = vec!["return", "birthday"];
+        assert!(run(&mut e, 5).is_empty());
+        assert_eq!(e.pending, ["birthday"]);
+        e.cover(&[]);
+        assert_eq!(run(&mut e, 5), ["cake"]);
     }
 
     #[test]

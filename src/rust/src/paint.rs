@@ -364,6 +364,9 @@ impl Painter {
         let kind = (atom("_NET_WM_WINDOW_TYPE")?, atom("_NET_WM_WINDOW_TYPE_DESKTOP")?);
         conn.map_window(win)?;
         let cells = Cells::new(m.width / font.cw, m.height / font.ch);
+        // nothing is drawn into what is left over beside the last cells: it would never be rubbed out
+        let whole = Rectangle { x: 0, y: 0, width: (cells.cols * font.cw) as u16, height: (m.height / font.ch * font.ch) as u16 };
+        conn.render_set_picture_clip_rectangles(canvas, 0, 0, &[whole])?;
         let (ids, inks) = (HashMap::new(), HashMap::new());
         let (root, speck) = (s.root, font.speck());
         let window = conn.generate_id()?;

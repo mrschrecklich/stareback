@@ -15,3 +15,4 @@ jobs:
       - run: scripts/dev.sh pytest
       - run: scripts/dev.sh cargo build --release
       - run: scripts/dev.sh x11 control
+      - run: scripts/dev.sh x11 edge

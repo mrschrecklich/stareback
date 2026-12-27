@@ -12,6 +12,7 @@ Usage: x11_check.py MODE     with the worktree at /w, the binary as $BIN, a fold
 - beside: a window over the eye alone: the program lives on when it goes, and nothing of a scene stands still beside it
 - moving [SCENE...]: frames, the longest gap between two and processor time of scenes that move; with $PICTURES also pictures in
   /out, but taking one holds the X server up for 0.1 s
+- edge [SCENE...]: nothing of a scene stays in the part of a line that is left over at the screen's bottom and right
 - clicks: the big eye squeezes shut when it is clicked on, and only then
 """
 from __future__ import annotations
@@ -172,6 +173,35 @@ def moving():
     with ThreadPoolExecutor(4) as pool:
         for line in pool.map(one, enumerate(sys.argv[2:] or MOVING)):
             print(line, flush=True)
+
+
+def edge():
+    """What is drawn there is seen only when the X server shows the place again, as xrefresh makes it."""
+    names = sys.argv[2:] or "crawl dvd melt moorhuhn wave tetris back-chaos the-line".split()
+
+    def one(job):
+        n, name = job
+        w, h = 3437, 1433  # no whole number of cells
+        d = Desk(n, f"{w}x{h}")
+        p = d.bg("--view", "card", "--scene", name, "--weirdness", "unhinged", "--eyes", "thousand", "--duration", "22")
+        parts = []
+        for _ in range(4):
+            time.sleep(4.5)
+            d.do("xrefresh")
+            time.sleep(0.3)
+            parts.append(subprocess.run(["import", "-window", "root", "-depth", "8", "rgb:-"], env=d.env, capture_output=True).stdout)
+        cw, ch = map(int, re.search(r"cell (\d+)x(\d+)", p.communicate(timeout=20)[1]).groups())
+        d.close()
+        worst = 0
+        for px in parts:
+            row = lambda y, x: px[(y * w + x) * 3:(y * w + w) * 3]  # noqa: E731
+            rest = b"".join([row(y, 0) for y in range(h // ch * ch, h)] + [row(y, w // cw * cw) for y in range(h)])
+            bg = b"\x0b\x0e\x14"
+            worst = max(worst, sum(rest[i:i + 3] != bg for i in range(0, len(rest), 3)))
+        print(f"{name:<14} {h % ch} rows and {w % cw} columns of pixels left over: {worst} with something in them  {'ok' if not worst else 'BAD'}")
+        return bool(worst) or not (h % ch and w % cw)
+    with ThreadPoolExecutor(4) as pool:
+        return sum(pool.map(one, zip(range(100, 200), names)))
 
 
 def watch_one(n, mode, title, counted):
@@ -607,4 +637,4 @@ def control():
 
 
 if __name__ == "__main__":
-    sys.exit({"cells": cells, "cost": cost, "watch": watch, "shots": shots, "control": control, "lock": lock, "clicks": clicks, "cover": cover, "beside": beside, "moving": moving}[sys.argv[1]]() or 0)
+    sys.exit({"cells": cells, "cost": cost, "watch": watch, "shots": shots, "control": control, "lock": lock, "clicks": clicks, "cover": cover, "beside": beside, "edge": edge, "moving": moving}[sys.argv[1]]() or 0)

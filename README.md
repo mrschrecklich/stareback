@@ -15,10 +15,10 @@ stareback is a hobby project of its own. It is not made by or connected with the
 
 ## Install
 
-Download `stareback_1.0.0_amd64.deb` from the [releases page](https://github.com/mrschrecklich/stareback/releases), then:
+Download `stareback_1.0.1_amd64.deb` from the [releases page](https://github.com/mrschrecklich/stareback/releases), then:
 
 ```sh
-sudo apt install ./stareback_1.0.0_amd64.deb
+sudo apt install ./stareback_1.0.1_amd64.deb
 ```
 
 Open **stareback** from the app menu (the settings window), switch on *Launch at login* and press *Start*.

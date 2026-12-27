@@ -187,13 +187,14 @@ def edge():
         parts = []
         for _ in range(4):
             time.sleep(4.5)
-            d.do("xrefresh")
+            subprocess.run(["xrefresh"], env=d.env, check=True)
             time.sleep(0.3)
-            parts.append(subprocess.run(["import", "-window", "root", "-depth", "8", "rgb:-"], env=d.env, capture_output=True).stdout)
+            parts.append(subprocess.run(["import", "-window", "root", "-depth", "8", "rgb:-"], env=d.env, capture_output=True, check=True).stdout)
         cw, ch = map(int, re.search(r"cell (\d+)x(\d+)", p.communicate(timeout=20)[1]).groups())
         d.close()
         worst = 0
         for px in parts:
+            assert len(px) == w * h * 3 and len(set(px[:w * 3 * (h - h % ch)])) > 9, "no picture of the wallpaper"
             row = lambda y, x: px[(y * w + x) * 3:(y * w + w) * 3]  # noqa: E731
             rest = b"".join([row(y, 0) for y in range(h // ch * ch, h)] + [row(y, w // cw * cw) for y in range(h)])
             bg = b"\x0b\x0e\x14"

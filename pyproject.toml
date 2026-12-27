@@ -1,6 +1,6 @@
 [project]
 name = "stareback"
-version = "1.0.1"
+version = "1.0.2"
 description = "fastfetch's system info as an animated X11 desktop background, with a settings window"
 requires-python = ">=3.10"
 license = {text = "MIT"}

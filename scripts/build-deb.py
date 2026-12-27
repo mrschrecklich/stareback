@@ -31,9 +31,11 @@ ASSETS = ROOT / "src" / "packaging"
 MAINTAINER = "Sven <mrschrecklich@users.noreply.github.com>"
 DEPENDS = "libc6 (>= 2.35), libgcc-s1, fontconfig, python3 (>= 3.10), python3-tk, x11-xserver-utils"
 RECOMMENDS = "fastfetch"
-DATE = "Sun, 27 Dec 2026 09:00:00 +0000"     # the release date: the changelog's, and every
-EPOCH = 1798362000                           # file's time in the package, so builds repeat
-FIRST_DATE = "Sat, 26 Dec 2026 21:30:00 +0000"   # 1.0.0's
+DATE = "Sun, 27 Dec 2026 12:00:00 +0000"     # the release date: the changelog's, and every
+EPOCH = 1798372800                           # file's time in the package, so builds repeat
+# what the changelog says of the versions before
+BEFORE = (("1.0.1", "Nothing of a scene stays at the bottom edge of the screen any more.", "Sun, 27 Dec 2026 09:00:00 +0000"),
+          ("1.0.0", "First public version.", "Sat, 26 Dec 2026 21:30:00 +0000"))
 
 WRAPPER = """#!/usr/bin/python3
 import sys
@@ -95,11 +97,12 @@ def build(program: Path, eyes: Path, out: Path) -> Path:
     write(doc / "rust-libraries.gz", gz((ASSETS / "rust-libraries").read_text()))
     write(doc / "changelog.gz", gz(
         f"stareback ({v}) unstable; urgency=low\n\n"
-        "  * Nothing of a scene stays at the bottom edge of the screen any more.\n\n"
-        f" -- {MAINTAINER}  {DATE}\n\n"
-        "stareback (1.0.0) unstable; urgency=low\n\n"
-        "  * First public version.\n\n"
-        f" -- {MAINTAINER}  {FIRST_DATE}\n"))
+        "  * The settings window goes on when the clock is set back, asks about unsaved\n"
+        "    changes at its close button too, and says why something did not start.\n"
+        "  * A settings file that only you may read stays so.\n"
+        "  * Scenes without the big eye cost less, and small eyes step aside at once.\n\n"
+        f" -- {MAINTAINER}  {DATE}\n"
+        + "".join(f"\nstareback ({old}) unstable; urgency=low\n\n  * {what}\n\n -- {MAINTAINER}  {when}\n" for old, what, when in BEFORE)))
 
     files = sorted(p for p in stage.rglob("*") if p.is_file())
     size_kib = (sum(p.stat().st_size for p in files) + 1023) // 1024
